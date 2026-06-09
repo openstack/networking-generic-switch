@@ -1,0 +1,15 @@
+---
+features:
+  - |
+    Adds multicast BUM (Broadcast, Unknown unicast, and Multicast) traffic
+    replication support for the Cisco NDFC REST API driver. Operators can
+    configure ``ngs_bum_replication_mode=multicast`` with either
+    ``ngs_mcast_group_map`` (for explicit VNI-to-group mappings) or
+    ``ngs_mcast_group_base`` (for automatic derivation), or both combined.
+    The NVE interface membership and BUM replication configuration is pushed
+    directly to the switch using NDFC's ``switch_freeform`` policy mechanism.
+
+    When multicast mode is configured but no group is resolved from
+    ``ngs_mcast_group_base`` or ``ngs_mcast_group_map``, the driver falls
+    back to ingress-replication. This uses the same shared multicast
+    configuration utilities as the Cisco NX-OS and Arista EOS drivers.

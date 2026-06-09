@@ -66,6 +66,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from networking_generic_switch.devices import GenericSwitchDevice
+from networking_generic_switch.devices import utils as device_utils
 from networking_generic_switch import exceptions as exc
 
 LOG = logging.getLogger(__name__)
@@ -180,6 +181,21 @@ class CiscoNDFC(GenericSwitchDevice):
           via ``plug_port_to_network`` always use ``int_access_host``.
 
 
+    Optional Multicast Configuration:
+        - ngs_bum_replication_mode: BUM replication mode
+          ('ingress-replication' or 'multicast', default:
+          'ingress-replication'). When set to 'multicast',
+          the driver passes multicast group configuration
+          to NDFC network templates. When not set, NDFC
+          uses the fabric-level BUM replication setting.
+        - ngs_mcast_group_base: Base multicast group IP for
+          automatic derivation (e.g., '239.1.1.0'). If not
+          set, NDFC uses the fabric default multicast group.
+        - ngs_mcast_group_map: Explicit VNI:group mappings
+          (e.g., '10100:239.1.1.100, 10200:239.1.1.200')
+        - ngs_mcast_group_increment: Derivation method
+          (default: 'vni_last_octet')
+
     Optional Connection Settings:
         - port: NDFC HTTPS port (default: 443)
         - ngs_verify_tls: Verify the NDFC TLS certificate (default: True)
@@ -200,6 +216,14 @@ class CiscoNDFC(GenericSwitchDevice):
     Supports hierarchical port binding with VXLAN L2VNI. NDFC handles
     NVE interface configuration, BGP EVPN control plane, and VXLAN data
     plane based on the fabric template.
+
+    Multicast BUM replication is supported via the same
+    ngs_bum_replication_mode, ngs_mcast_group_base, and
+    ngs_mcast_group_map parameters used by the Cisco NX-OS SSH
+    driver. When multicast mode is configured, the driver passes
+    enableIR and mcastGroup parameters in the NDFC network creation
+    payload. When no multicast group is explicitly configured, NDFC
+    uses the fabric-level default multicast group assignment.
 
     Security Group Implementation
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -232,6 +256,20 @@ class CiscoNDFC(GenericSwitchDevice):
                 ndfc_cfg[opt_name] = device_cfg.pop(opt_name)
             elif 'default' in opt:
                 ndfc_cfg[opt_name] = opt['default']
+
+        # NVE interface and BUM replication config must be extracted
+        # before super().__init__() discards unknown ngs_* options.
+        self.nve_interface = device_cfg.pop(
+            'ngs_nve_interface', 'nve1')
+        mcast_config = device_utils.parse_vxlan_multicast_config(
+            device_cfg)
+        self.bum_replication_mode = (
+            mcast_config.bum_replication_mode)
+        self.mcast_group_base = mcast_config.mcast_group_base
+        self.mcast_group_increment = (
+            mcast_config.mcast_group_increment)
+        self.mcast_group_map = mcast_config.mcast_group_map
+
         super(CiscoNDFC, self).__init__(device_cfg, device_name)
         self.ngs_config.update(ndfc_cfg)
 
@@ -642,12 +680,43 @@ class CiscoNDFC(GenericSwitchDevice):
             "appcenter/cisco/ndfc/api/v1/lan-fabric/rest/control/policies"
         )
 
+        lines = []
         if vni_value:
-            conf = f"vlan {segmentation_id}\n  vn-segment {vni}"
+            lines += [
+                f"vlan {segmentation_id}",
+                f"  vn-segment {vni}",
+                f"interface {self.nve_interface}",
+                f"  member vni {vni}",
+            ]
+            if self.bum_replication_mode == 'multicast':
+                mcast_group = self._get_multicast_group(vni)
+                if mcast_group:
+                    LOG.info("Using multicast group %s for VNI %s on %s",
+                             mcast_group, vni, switch_serial)
+                    lines.append(f"    mcast-group {mcast_group}")
+                else:
+                    LOG.info("Multicast mode for VNI %s but no group "
+                             "configured; using ingress-replication", vni)
+                    lines += [
+                        "    ingress-replication protocol bgp",
+                        "    suppress-arp",
+                    ]
+            else:
+                lines += [
+                    "    ingress-replication protocol bgp",
+                    "    suppress-arp",
+                ]
             action = "Configuring"
         else:
-            conf = f"vlan {segmentation_id}\n  no vn-segment"
+            lines += [
+                f"vlan {segmentation_id}",
+                "  no vn-segment",
+                f"interface {self.nve_interface}",
+                f"  no member vni {vni}",
+            ]
             action = "Clearing"
+
+        conf = "\n".join(lines)
 
         LOG.info("%s VNI %s on VLAN %s via switch_freeform (serial %s)",
                  action, vni, segmentation_id, switch_serial)
@@ -1287,6 +1356,25 @@ class CiscoNDFC(GenericSwitchDevice):
 
         self._deploy_config(switch_serial)
 
+    def _get_multicast_group(self, vni):
+        """Get multicast group for a VNI, if configured.
+
+        Returns the multicast group address from explicit
+        mapping or automatic derivation from base. Returns
+        None if no multicast configuration is set, allowing
+        NDFC to use fabric-level defaults.
+
+        :param vni: VXLAN Network Identifier
+        :returns: Multicast group IP string, or None
+        """
+        if (not self.mcast_group_map
+                and not self.mcast_group_base):
+            return None
+        return device_utils.get_vxlan_multicast_group(
+            vni, self.mcast_group_map,
+            self.mcast_group_base,
+            self.device_name)
+
     def plug_switch_to_network(self, vni,
                                segmentation_id,
                                physnet=None):
@@ -1295,8 +1383,11 @@ class CiscoNDFC(GenericSwitchDevice):
         Creates VXLAN network with VNI-to-VLAN mapping. NDFC handles NVE
         interface configuration and BGP EVPN control plane setup.
 
+        When ngs_bum_replication_mode is set to 'multicast', the driver
+        passes multicast group configuration and disables ingress replication.
+
         :param vni: VXLAN Network Identifier
-        :param segmentation_id: VLAN ID to map to the VNI
+        :param segmentation_id: VLAN ID to map to VNI
         :param physnet: Physical network name (unused)
         """
         network_name = self._get_network_name(
@@ -1313,8 +1404,11 @@ class CiscoNDFC(GenericSwitchDevice):
 
         network_payload = {"networks": [network_config]}
 
-        LOG.info("Creating L2VNI network %s (VNI %s, VLAN %s) in fabric %s",
-                 network_name, vni, segmentation_id, self.ndfc_fabric)
+        LOG.info(
+            "Creating L2VNI network %s (VNI %s, "
+            "VLAN %s) in fabric %s",
+            network_name, vni, segmentation_id,
+            self.ndfc_fabric)
 
         try:
             self._ndfc_request(
