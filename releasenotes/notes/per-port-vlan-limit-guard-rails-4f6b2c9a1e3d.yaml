@@ -1,0 +1,39 @@
+---
+fixes:
+  - |
+    Adds guard rails which reject VLAN configurations that would exceed
+    a switch port's supported VLAN capacity. When a switch ASIC's
+    per-port VLAN table is exhausted, further configuration silently
+    fails to apply and packet handling can become unpredictable. See
+    `bug 2169302
+    <https://bugs.launchpad.net/networking-generic-switch/+bug/2169302>`_.
+
+    The limit for a switch is resolved as follows: the operator-
+    configured ``ngs_max_vlans_per_port`` option takes precedence over
+    a driver-encoded limit, a value of ``0`` disables the check, and
+    when neither is set no limit is enforced. Drivers encode
+    conservative floors where limits are known: Dell OS10 32 (vendor
+    documented), Cisco NX-OS 100 (the real capacity ranges between
+    roughly 100, 512 and 1024 VLANs depending on the union of ASICs
+    and the physical port mapping to them), Arista EOS 128, Cumulus
+    NVUE 1000, Juniper Junos 1024, and Cisco NDFC 100 (which manages
+    Cisco NX-OS switches). Operators whose hardware
+    supports more than the encoded value should set
+    ``ngs_max_vlans_per_port``.
+
+    Port bindings and trunk subport additions which would exceed the
+    limit are rejected with a ``PortBindingError`` before any
+    configuration is pushed to the switch, based on a count of the
+    VLANs the request itself places on the port. Uplink trunk ports
+    (``ngs_trunk_ports``), which operators commonly curate by hand and
+    which therefore can carry VLANs invisible to Neutron, are checked
+    by querying the device for the VLANs already present on each trunk
+    port when a network is created. The Cisco IOS, Cisco NX-OS,
+    Cisco NDFC, Cumulus NVUE, Juniper Junos, and Open vSwitch drivers
+    support this query; on other drivers the uplink check is skipped
+    and a warning is logged when a limit is configured. The OpenConfig
+    NETCONF and RESTCONF drivers enforce the limit on a count basis
+    only, and should not be used to manage trunk ports, as switches
+    cannot be assumed to merge configuration. An unrestricted trunk is not
+    itself subject to the limit, since it consumes no per-port VLAN
+    table entries.

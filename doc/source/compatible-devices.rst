@@ -39,6 +39,13 @@ Notes:
     * Only ingress rules allowed
     * Only IPv4 rules are implemented
     * Supports rules for protocols: tcp, udp, icmp
+ * Per-port VLAN limits (see :ref:`per-port-vlan-limits`): this driver
+   supports querying the VLANs present on uplink trunk ports, and encodes
+   a conservative default limit of 100 VLANs per port. The real capacity
+   depends on the union of ASICs in the chassis and which physical ports
+   map to which ASIC, and can be anywhere between roughly 100, 512 and
+   1024 VLANs; raise ``ngs_max_vlans_per_port`` if your hardware
+   supports more.
 
 Dell Force10 OS9 (netmiko_dell_force10)
 ---------------------------------------
@@ -85,6 +92,11 @@ Notes:
  * This driver was tested *without* the use of an enable secret to
    permit a higher level of configuration access within the Switch.
  * Security groups not yet implemented
+ * Per-port VLAN limits (see :ref:`per-port-vlan-limits`): this driver
+   encodes the vendor-documented limit of 32 VLANs per port. The driver
+   does not support querying the VLANs present on a port, so the limit
+   cannot be enforced on uplink trunk ports (``ngs_trunk_ports``) for
+   this device.
 
 Sonic - Community Distribution (netmiko_sonic)
 ----------------------------------------------
@@ -119,7 +131,7 @@ NETCONF OpenConfig (netconf_openconfig)
 
 Compatible with switches supporting `OpenConfig <https://openconfig.net/>`_
 YANG models over NETCONF.
-Known platforms include Cisco NX-OS (Nexus 9000), Arista EOS, Juniper Junos
+Known platforms include Cisco NX-OS (Nexus 9000), Arista EOS, Juniper Junos,
 and Nokia SR OS.
 
 Supported operations:
@@ -135,6 +147,10 @@ Supported operations:
    when ``ngs_disable_inactive_ports`` is set.
  * Default VLAN restore — restore ``ngs_port_default_vlan`` when a
    port is released.
+ * Per-port VLAN limits (see :ref:`per-port-vlan-limits`): count-only,
+   with no default encoded (generic transport over varied hardware).
+   As switches cannot be assumed to merge configuration, do not
+   manage trunk ports with this driver.
 
 Not yet supported: bond/LACP, L2VNI, security groups.
 
@@ -164,5 +180,9 @@ Supported operations:
    when ``ngs_disable_inactive_ports`` is set.
  * Default VLAN restore — restore ``ngs_port_default_vlan`` when a
    port is released.
+ * Per-port VLAN limits (see :ref:`per-port-vlan-limits`): count-only,
+   with no default encoded (generic transport over varied hardware).
+   As switches cannot be assumed to merge configuration, do not
+   manage trunk ports with this driver.
 
 Not yet supported: bond/LACP, L2VNI, security groups.
