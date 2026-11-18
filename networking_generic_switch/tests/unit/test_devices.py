@@ -13,8 +13,11 @@
 #    under the License.
 
 
+import inspect
 import unittest
 from unittest import mock
+
+import stevedore
 
 
 from networking_generic_switch import devices
@@ -51,10 +54,12 @@ class FakeDevice(devices.GenericSwitchDevice):
     def delete_port(self, p, s):
         pass
 
-    def add_subports_on_trunk(self, binding_profile, port_id, subports):
+    def add_subports_on_trunk(self, binding_profile, port_id, subports,
+                              trunk_details=None):
         pass
 
-    def del_subports_on_trunk(self, binding_profile, port_id, subports):
+    def del_subports_on_trunk(self, binding_profile, port_id, subports,
+                              trunk_details=None):
         pass
 
     def add_security_group(self, sg):
@@ -454,3 +459,23 @@ class TestDeviceManager(unittest.TestCase):
                       "fast_cli", "_legacy_mode", "session_log_record_writes"]:
             self.assertIsInstance(device.config[param], bool)
             self.assertEqual(device.config[param], False)
+
+
+class TestDeviceDriverSignatures(unittest.TestCase):
+
+    def test_subports_on_trunk_accept_trunk_details(self):
+        # The mechanism driver always passes trunk_details as a keyword
+        # argument, so every device driver must accept it.
+        def on_load_failure(manager, entrypoint, exception):
+            raise exception
+
+        mgr = stevedore.ExtensionManager(
+            namespace=devices.GENERIC_SWITCH_NAMESPACE,
+            on_load_failure_callback=on_load_failure)
+        self.assertTrue(mgr.names())
+        for ext in mgr:
+            for method in ('add_subports_on_trunk', 'del_subports_on_trunk'):
+                with self.subTest(device_type=ext.name, method=method):
+                    sig = inspect.signature(getattr(ext.plugin, method))
+                    sig.bind(mock.sentinel.self, {}, 'port', [],
+                             trunk_details={})
