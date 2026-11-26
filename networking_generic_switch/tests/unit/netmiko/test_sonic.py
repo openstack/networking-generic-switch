@@ -925,7 +925,8 @@ Total count : 0'''
         }
         subports = []
         self.switch.add_subports_on_trunk(parent_port, 'Ethernet8',
-                                          subports=subports)
+                                          subports=subports,
+                                          trunk_details={})
         mock_exec.assert_called_with(self.switch, [])
 
     @mock.patch('networking_generic_switch.devices.netmiko_devices.'
@@ -947,7 +948,8 @@ Total count : 0'''
             {"segmentation_id": 200}
         ]
         self.switch.add_subports_on_trunk(parent_port, 'Ethernet8',
-                                          subports=subports)
+                                          subports=subports,
+                                          trunk_details={})
         # Should create VLANs first, then add members
         mock_exec.assert_called_with(
             self.switch,

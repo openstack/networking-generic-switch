@@ -696,7 +696,8 @@ class Sonic(netmiko_devices.NetmikoSwitch):
             return self._parse_vlan_vni(output, segmentation_id, vni)
 
     @netmiko_devices.check_output('add trunk subports')
-    def add_subports_on_trunk(self, binding_profile, port_id, subports):
+    def add_subports_on_trunk(self, binding_profile, port_id, subports,
+                              trunk_details=None):
         """Allow subports on trunk, creating VLANs first if needed.
 
         SONiC requires VLANs to exist before members can be added. This
@@ -708,6 +709,7 @@ class Sonic(netmiko_devices.NetmikoSwitch):
         :param binding_profile: Binding profile of parent port
         :param port_id: The name of the switch port from Local Link Information
         :param subports: List with subports objects.
+        :param trunk_details: Unused by Netmiko drivers.
         """
         cmds = []
 

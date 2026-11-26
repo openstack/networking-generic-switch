@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixed a TypeError which broke adding or removing trunk subports
+    on the SONiC driver: the subport method did not accept the
+    trunk_details parameter which the mechanism driver passes to
+    every driver.
