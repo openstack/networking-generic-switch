@@ -689,7 +689,8 @@ class TestCiscoNDFC(unittest.TestCase):
             {'segmentation_id': 200},
             {'segmentation_id': 300},
         ]
-        self.switch.add_subports_on_trunk({}, 'Ethernet1/1', subports)
+        self.switch.add_subports_on_trunk({}, 'Ethernet1/1', subports,
+                                          trunk_details={})
 
         # Calls: GET (allowed_vlans), PUT, POST deploy
         self.assertEqual(mock_request.call_count, 3)
@@ -719,7 +720,8 @@ class TestCiscoNDFC(unittest.TestCase):
         ]
 
         self.switch.add_subports_on_trunk(
-            {}, 'Ethernet1/1', [{'segmentation_id': 200}])
+            {}, 'Ethernet1/1', [{'segmentation_id': 200}],
+            trunk_details={})
 
         put_call = mock_request.call_args_list[1]
         allowed = set(
@@ -745,7 +747,8 @@ class TestCiscoNDFC(unittest.TestCase):
             {'segmentation_id': 200},
             {'segmentation_id': 300},
         ]
-        self.switch.del_subports_on_trunk({}, 'Ethernet1/1', subports)
+        self.switch.del_subports_on_trunk({}, 'Ethernet1/1', subports,
+                                          trunk_details={})
 
         # Calls: GET (allowed_vlans), PUT, POST deploy
         self.assertEqual(mock_request.call_count, 3)
@@ -778,7 +781,8 @@ class TestCiscoNDFC(unittest.TestCase):
             {'segmentation_id': 200},
             {'segmentation_id': 300},
         ]
-        self.switch.del_subports_on_trunk({}, 'Ethernet1/1', subports)
+        self.switch.del_subports_on_trunk({}, 'Ethernet1/1', subports,
+                                          trunk_details={})
 
         put_call = mock_request.call_args_list[1]
         payload = put_call[1]['json']

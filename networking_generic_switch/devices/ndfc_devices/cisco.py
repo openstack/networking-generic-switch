@@ -1205,7 +1205,8 @@ class CiscoNDFC(GenericSwitchDevice):
 
         self._deploy_config(switch_serial)
 
-    def add_subports_on_trunk(self, binding_profile, port, subports):
+    def add_subports_on_trunk(self, binding_profile, port, subports,
+                              trunk_details=None):
         """Add subports to a trunk port via interface policy.
 
         Fetches the current ALLOWED_VLANS, appends all subport VLANs,
@@ -1222,6 +1223,7 @@ class CiscoNDFC(GenericSwitchDevice):
             ports are blocked upstream by support_trunk_on_bond_ports)
         :param port: Switch port identifier (e.g. 'Ethernet1/1')
         :param subports: List of subport dicts with 'segmentation_id'
+        :param trunk_details: Trunk details of the parent port (unused).
         """
         switch_serial = self._get_switch_serial()
 
@@ -1242,7 +1244,8 @@ class CiscoNDFC(GenericSwitchDevice):
 
         self._deploy_config(switch_serial)
 
-    def del_subports_on_trunk(self, binding_profile, port, subports):
+    def del_subports_on_trunk(self, binding_profile, port, subports,
+                              trunk_details=None):
         """Remove subports from a trunk port via interface policy.
 
         Fetches the current ALLOWED_VLANS, removes all subport VLANs,
@@ -1259,6 +1262,7 @@ class CiscoNDFC(GenericSwitchDevice):
             ports are blocked upstream by support_trunk_on_bond_ports)
         :param port: Switch port identifier (e.g. 'Ethernet1/1')
         :param subports: List of subport dicts with 'segmentation_id'
+        :param trunk_details: Trunk details of the parent port (unused).
         """
         switch_serial = self._get_switch_serial()
 
