@@ -11,3 +11,9 @@ pyroute2>=0.7.3;sys_platform!='win32' # Apache-2.0 (+ dual licensed GPL2)
 # installs without consulting constraints. Listing it here ensures it is
 # resolved against upper-constraints like everything else in this env.
 neutron>=13.0.0.0b1 # Apache-2.0
+# TODO(hjensas): released neutron (29.0.0) still imports oslo_service.wsgi,
+# which imports eventlet at import time, and this environment does not
+# otherwise install it (eventlet is an optional oslo.service extra since
+# 4.9.0). Drop this once a released neutron no longer imports
+# oslo_service.wsgi.
+eventlet>=0.30.1,!=0.32.0 # MIT
