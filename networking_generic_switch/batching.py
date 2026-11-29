@@ -16,6 +16,7 @@ import atexit
 import json
 import threading
 import time
+import warnings
 
 import etcd3gw
 from etcd3gw.client import DEFAULT_API_PATH
@@ -24,12 +25,30 @@ from etcd3gw.utils import _decode
 from etcd3gw.utils import _encode
 from etcd3gw.utils import _increment_last_byte
 from oslo_log import log as logging
-from oslo_service import threadgroup
+from oslo_service import backend as oslo_service_backend
 from oslo_utils import netutils
 from oslo_utils import uuidutils
 import tenacity
 
 from networking_generic_switch import exceptions as exc
+
+# NOTE(hjensas): NGS does not use eventlet (it depends on
+# ``oslo.service[threading]``), but oslo.service initializes its default
+# eventlet backend as soon as ``oslo_service.threadgroup`` is imported.
+# Select the threading backend before importing it, mirroring what
+# neutron does in ``neutron/__init__.py``.
+# Remove this once the default backend in oslo.service is
+# ``BackendType.THREADING``.
+try:
+    oslo_service_backend.init_backend(
+        oslo_service_backend.BackendType.THREADING)
+except oslo_service_backend.exceptions.BackendAlreadySelected:
+    # NOTE(hjensas): the backend can already be selected by the host
+    # process, e.g. neutron, or a tool such as ``oslo-config-generator``
+    # that still uses the eventlet backend.
+    warnings.warn('The selected oslo_service backend is "eventlet"')
+
+from oslo_service import threadgroup  # noqa: E402,I100
 
 SHUTDOWN_TIMEOUT = 60
 RESULT_WATCH_TIMEOUT = 10
