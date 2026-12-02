@@ -1001,13 +1001,14 @@ class CiscoNDFC(GenericSwitchDevice):
             "networkTemplateName": self.ndfc_network_template
         }
 
-    def add_network(self, segmentation_id, network_id):
+    def add_network(self, segmentation_id, network_id, physnet_vlans=None):
         """Create pure VLAN network in NDFC fabric.
 
         For VXLAN L2VNI networks, use plug_switch_to_network() instead.
 
         :param segmentation_id: VLAN ID
         :param network_id: Neutron network UUID
+        :param physnet_vlans: Unused by the NDFC driver.
         """
         if not self._do_vlan_management():
             LOG.debug("VLAN management disabled, skipping network %s",
@@ -1064,13 +1065,14 @@ class CiscoNDFC(GenericSwitchDevice):
         if self.get_trunk_ports():
             self._deploy_config(switch_serial)
 
-    def del_network(self, segmentation_id, network_id):
+    def del_network(self, segmentation_id, network_id, physnet_vlans=None):
         """Delete VLAN network from NDFC fabric.
 
         For VXLAN L2VNI networks, use unplug_switch_from_network() instead.
 
         :param segmentation_id: VLAN ID
         :param network_id: Neutron network UUID
+        :param physnet_vlans: Unused by the NDFC driver.
         """
         if not self._do_vlan_management():
             LOG.debug("VLAN management disabled, skipping network %s",

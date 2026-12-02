@@ -210,7 +210,7 @@ class TestCiscoNDFC(unittest.TestCase):
         """
         mock_serial.return_value = 'ABC1234567'
 
-        self.switch.add_network(100, 'net-uuid-1234')
+        self.switch.add_network(100, 'net-uuid-1234', physnet_vlans=None)
 
         # Should make exactly 1 API call: network creation only.
         # No networkAttachments and no deploy - those belong to
@@ -241,7 +241,7 @@ class TestCiscoNDFC(unittest.TestCase):
         """Test VLAN network deletion using modern NDFC API."""
         mock_serial.return_value = 'ABC1234567'
 
-        self.switch.del_network(100, 'net-uuid-1234')
+        self.switch.del_network(100, 'net-uuid-1234', physnet_vlans=None)
 
         # Should make 2 API calls: detach, then delete network object
         self.assertEqual(mock_request.call_count, 2)
@@ -291,7 +291,7 @@ class TestCiscoNDFC(unittest.TestCase):
         mock_request.side_effect = side_effect
 
         switch = make_switch(ngs_trunk_ports='Eth1/49,Eth1/50')
-        switch.add_network(100, 'net-uuid-1234')
+        switch.add_network(100, 'net-uuid-1234', physnet_vlans=None)
 
         # Should make 7 API calls: POST networks, then per trunk port:
         # GET interface (Eth1/49), PUT interface (Eth1/49),
@@ -356,7 +356,7 @@ class TestCiscoNDFC(unittest.TestCase):
         mock_request.side_effect = side_effect
 
         switch = make_switch(ngs_trunk_ports='Eth1/49,Eth1/50')
-        switch.del_network(100, 'net-uuid-1234')
+        switch.del_network(100, 'net-uuid-1234', physnet_vlans=None)
 
         # Per trunk port: GET + PUT + POST interface/deploy
         # Plus: POST networkAttachments (detach) + DELETE network
