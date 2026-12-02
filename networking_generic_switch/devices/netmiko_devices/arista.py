@@ -14,6 +14,7 @@
 
 import re
 
+from netmiko import exceptions as netmiko_exc
 from oslo_log import log as logging
 
 from networking_generic_switch._i18n import _
@@ -253,6 +254,34 @@ class AristaEos(netmiko_devices.NetmikoSwitch):
         self.mcast_group_map = mcast_config.mcast_group_map
 
         super(AristaEos, self).__init__(device_cfg, *args, **kwargs)
+
+    def send_config_set(self, net_connect, cmd_set):
+        """Send a set of configuration lines to the device.
+
+        Each line is sent once the device has processed the previous one,
+        and sending stops at the first line whose output matches
+        ERROR_MSG_PATTERNS. The lines after a rejected line are therefore not
+        applied, and the partially applied configuration is not saved.
+
+        :param net_connect: a netmiko connection object.
+        :param cmd_set: a list of configuration lines to send.
+        :returns: The output of the configuration commands.
+        :raises: GenericSwitchNetmikoConfigError if the device rejected a
+            line.
+        """
+        net_connect.enable()
+        error_pattern = '|'.join(p.pattern for p in self.ERROR_MSG_PATTERNS)
+        try:
+            return net_connect.send_config_set(config_commands=cmd_set,
+                                               cmd_verify=True,
+                                               error_pattern=error_pattern)
+        except netmiko_exc.ConfigInvalidException as e:
+            LOG.error("Device rejected a configuration command, the "
+                      "remaining commands were not sent. Error: %(error)s. "
+                      "Device: %(device)s",
+                      {'error': e,
+                       'device': device_utils.sanitise_config(self.config)})
+            raise exc.GenericSwitchNetmikoConfigError()
 
     def _get_multicast_group(self, vni: int) -> str:
         """Calculate multicast group address for a given VNI.

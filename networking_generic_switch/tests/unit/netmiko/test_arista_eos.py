@@ -14,6 +14,8 @@
 
 from unittest import mock
 
+import netmiko
+import netmiko.base_connection
 from oslo_utils import uuidutils
 
 from networking_generic_switch.devices.netmiko_devices import arista
@@ -781,6 +783,53 @@ vxlan vlan 104 vni 988
         self.assertRaisesRegex(exc.GenericSwitchNetmikoConfigError,
                                "switch configuration operation failed",
                                self.switch.check_output, output, 'plug vni')
+
+    def test_send_config_set_verifies_each_line(self):
+        net_connect = mock.MagicMock()
+        net_connect.send_config_set.return_value = 'fake output'
+
+        output = self.switch.send_config_set(net_connect,
+                                             ['interface Ethernet1'])
+
+        self.assertEqual('fake output', output)
+        net_connect.enable.assert_called_once_with()
+        net_connect.send_config_set.assert_called_once_with(
+            config_commands=['interface Ethernet1'], cmd_verify=True,
+            error_pattern=('% Invalid input|% Incomplete command|'
+                           r'% VLAN \d+ is already mapped to VNI \d+'))
+
+    def test_send_config_set_rejected_line(self):
+        net_connect = mock.MagicMock()
+        net_connect.send_config_set.side_effect = (
+            arista.netmiko_exc.ConfigInvalidException(
+                'Invalid input detected at command: bogus'))
+
+        self.assertRaises(exc.GenericSwitchNetmikoConfigError,
+                          self.switch.send_config_set, net_connect,
+                          ['interface Ethernet1', 'bogus'])
+
+    @mock.patch.object(netmiko, 'ConnectHandler', autospec=True)
+    @mock.patch.object(arista.AristaEos, 'save_configuration',
+                       autospec=True)
+    def test_rejected_line_is_not_saved(self, save_mock, m_conn_handler):
+        net_connect = mock.MagicMock(netmiko.base_connection.BaseConnection)
+        net_connect.send_config_set.side_effect = (
+            arista.netmiko_exc.ConfigInvalidException(
+                'Invalid input detected at command: bogus'))
+        m_conn_handler.return_value = net_connect
+
+        self.assertRaises(exc.GenericSwitchNetmikoConfigError,
+                          self.switch.send_commands_to_device,
+                          ['interface Ethernet1', 'bogus'])
+        save_mock.assert_not_called()
+
+    def test_error_pattern_matches_eos_errors(self):
+        error_pattern = '|'.join(
+            p.pattern for p in self.switch.ERROR_MSG_PATTERNS)
+        self.assertRegex('switchport bogus\n% Invalid input (at token 1)\n',
+                         error_pattern)
+        self.assertNotRegex(
+            'interface Ethernet1\nswitch(config-if-Et1)#', error_pattern)
 
     def test_parse_vlan_ports_with_physical_ports(self):
         """Test _parse_vlan_ports detects physical ports."""
