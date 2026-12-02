@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixes an issue where binding or unbinding a port on a Cisco NDFC,
+    NETCONF OpenConfig or RESTCONF OpenConfig switch fails with
+    ``TypeError: plug_port_to_network() got an unexpected keyword
+    argument 'mtu'`` when MTU management is enabled.

@@ -1139,21 +1139,23 @@ class CiscoNDFC(GenericSwitchDevice):
             LOG.error("Failed to delete network %s: %s", network_name, e)
             raise
 
-    def plug_port_to_network(self, port, segmentation_id,
-                             trunk_details=None, default_vlan=None):
+    def plug_port_to_network(self, port_id, segmentation_id,
+                             trunk_details=None, default_vlan=None,
+                             mtu=None):
         """Configure switch port for network access.
 
         Configures access ports with int_access_host policy or trunk ports
         with int_trunk_host policy, setting VLANs appropriately.
 
-        :param port: Port identifier (e.g., 'Ethernet1/1')
+        :param port_id: Port identifier (e.g., 'Ethernet1/1')
         :param segmentation_id: VLAN ID (native VLAN for trunk ports)
         :param trunk_details: Dict with 'sub_ports' list for trunk config
         :param default_vlan: Native VLAN override (access mode only)
+        :param mtu: Unused by the NDFC driver.
         """
-        if not self.is_allowed(port, segmentation_id):
+        if not self.is_allowed(port_id, segmentation_id):
             LOG.warning("Port %s / VLAN %s not in allowlist, skipping",
-                        port, segmentation_id)
+                        port_id, segmentation_id)
             return
 
         switch_serial = self._get_switch_serial()
@@ -1167,15 +1169,16 @@ class CiscoNDFC(GenericSwitchDevice):
             ]
             LOG.debug("Configuring port %s as trunk: native VLAN %s, "
                       "sub-port VLANs %s on %s",
-                      port, segmentation_id, sub_port_vlans, switch_serial)
+                      port_id, segmentation_id, sub_port_vlans, switch_serial)
 
-            existing = self._get_interface_allowed_vlans(switch_serial, port)
+            existing = self._get_interface_allowed_vlans(switch_serial,
+                                                         port_id)
             new_vlans = existing | {int(segmentation_id)}
             for vlan in sub_port_vlans:
                 new_vlans = new_vlans | {int(vlan)}
 
             self._set_interface_policy(
-                switch_serial, port,
+                switch_serial, port_id,
                 policy='int_trunk_host',
                 vlan_key='ALLOWED_VLANS',
                 vlan_value=self._vlan_list_to_str(new_vlans),
@@ -1186,39 +1189,40 @@ class CiscoNDFC(GenericSwitchDevice):
             port_default_vlan = default_vlan or self._get_port_default_vlan()
             if port_default_vlan:
                 LOG.debug("Replacing default VLAN %s on port %s with VLAN %s",
-                          port_default_vlan, port, segmentation_id)
+                          port_default_vlan, port_id, segmentation_id)
 
             LOG.info("Configuring port %s with VLAN %s on %s",
-                     port, segmentation_id, switch_serial)
+                     port_id, segmentation_id, switch_serial)
 
             self._set_interface_policy(
-                switch_serial, port,
+                switch_serial, port_id,
                 policy='int_access_host',
                 vlan_key='ACCESS_VLAN',
                 vlan_value=str(segmentation_id)
             )
 
         if self._disable_inactive_ports():
-            self._set_port_admin_state(switch_serial, port, 'noshut')
+            self._set_port_admin_state(switch_serial, port_id, 'noshut')
 
         self._deploy_config(switch_serial)
 
-    def delete_port(self, port, segmentation_id,
-                    trunk_details=None, default_vlan=None):
+    def delete_port(self, port_id, segmentation_id,
+                    trunk_details=None, default_vlan=None, mtu=None):
         """Remove port from network.
 
         Access ports: moves to default VLAN.
         Trunk ports: removes VLANs; reverts to access mode if no VLANs remain.
 
-        :param port: Port identifier
+        :param port_id: Port identifier
         :param segmentation_id: VLAN ID
         :param trunk_details: Dict with 'sub_ports' list for trunk mode
         :param default_vlan: Default VLAN override (access mode only)
+        :param mtu: Unused by the NDFC driver.
         """
         switch_serial = self._get_switch_serial()
 
         LOG.info("Removing VLAN %s from port %s on %s",
-                 segmentation_id, port, switch_serial)
+                 segmentation_id, port_id, switch_serial)
 
         if trunk_details:
             # Trunk port: remove native VLAN and all sub-port VLANs from
@@ -1229,9 +1233,10 @@ class CiscoNDFC(GenericSwitchDevice):
             ]
             LOG.debug("Removing trunk VLANs from port %s: native %s, "
                       "sub-ports %s on %s",
-                      port, segmentation_id, sub_port_vlans, switch_serial)
+                      port_id, segmentation_id, sub_port_vlans, switch_serial)
 
-            existing = self._get_interface_allowed_vlans(switch_serial, port)
+            existing = self._get_interface_allowed_vlans(switch_serial,
+                                                         port_id)
             remaining = existing - {int(segmentation_id)}
             for vlan in sub_port_vlans:
                 remaining = remaining - {int(vlan)}
@@ -1243,16 +1248,16 @@ class CiscoNDFC(GenericSwitchDevice):
                 )
                 LOG.debug("No trunk VLANs remain on port %s, "
                           "reverting to access mode (VLAN %s)",
-                          port, port_default_vlan)
+                          port_id, port_default_vlan)
                 self._set_interface_policy(
-                    switch_serial, port,
+                    switch_serial, port_id,
                     policy='int_access_host',
                     vlan_key='ACCESS_VLAN',
                     vlan_value=port_default_vlan
                 )
             else:
                 self._set_interface_policy(
-                    switch_serial, port,
+                    switch_serial, port_id,
                     policy='int_trunk_host',
                     vlan_key='ALLOWED_VLANS',
                     vlan_value=self._vlan_list_to_str(remaining),
@@ -1265,14 +1270,14 @@ class CiscoNDFC(GenericSwitchDevice):
                 default_vlan or self._get_port_default_vlan() or 1
             )
             self._set_interface_policy(
-                switch_serial, port,
+                switch_serial, port_id,
                 policy='int_access_host',
                 vlan_key='ACCESS_VLAN',
                 vlan_value=port_default_vlan
             )
 
         if self._disable_inactive_ports():
-            self._set_port_admin_state(switch_serial, port, 'shut')
+            self._set_port_admin_state(switch_serial, port_id, 'shut')
 
         self._deploy_config(switch_serial)
 
