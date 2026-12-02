@@ -35,8 +35,8 @@ Bugs = "https://bugs.launchpad.net/networking-generic-switch"
 
 [project.optional-dependencies]
 neutron = [
-    "neutron>=13.0.0.0b1",
-    "pyroute2>=0.7.3;sys_platform!='win32'",
+    "neutron>=13.0.0.0b1", # Apache-2.0
+    "pyroute2>=0.7.3", # Apache-2.0 (+ dual licensed GPL2)
 ]
 
 [project.entry-points."neutron.ml2.mechanism_drivers"]
