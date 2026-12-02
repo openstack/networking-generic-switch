@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes an issue where creating or deleting a vlan network on a physical
+    network mapped to a Cisco NDFC switch fails with
+    ``TypeError: add_network() got an unexpected keyword argument 'physnet_vlans'``.
+    See `LP#2180160
+    <https://bugs.launchpad.net/networking-generic-switch/+bug/2180160>`_
+    for details.
