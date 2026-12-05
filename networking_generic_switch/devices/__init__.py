@@ -272,6 +272,17 @@ class GenericSwitchDevice(abc.ABC):
     further configuration silently fails to apply. See bug #2169302.
     """
 
+    PLUG_SWITCH_TO_NETWORK = None
+    """L2VNI capability flag consumed by the mechanism driver.
+
+    Declares whether the device supports mapping a VLAN to a VXLAN VNI
+    (see plug_switch_to_network / unplug_switch_from_network). None
+    declares no L2VNI support, in which case the mechanism driver logs
+    a warning and skips the mapping instead of failing the port
+    binding. Only VXLAN-capable drivers set this to a truthy value,
+    together with their implementation. See bug #2190877.
+    """
+
     def __init__(self, device_cfg, device_name=""):
         self.ngs_config = {}
         self.config = {}

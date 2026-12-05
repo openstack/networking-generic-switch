@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    Fixes an ``AttributeError`` raised by the mechanism driver's L2VNI
+    capability check when binding a hierarchical port with a VXLAN network
+    on the top segment and a VLAN on the bottom segment against a NETCONF
+    or RESTCONF device. The ``PLUG_SWITCH_TO_NETWORK`` capability flag is
+    now defined as ``None`` on the ``GenericSwitchDevice`` base class, so
+    devices without VXLAN support skip L2VNI configuration with a warning
+    instead of failing the port binding. See
+    https://bugs.launchpad.net/networking-generic-switch/+bug/2190877.

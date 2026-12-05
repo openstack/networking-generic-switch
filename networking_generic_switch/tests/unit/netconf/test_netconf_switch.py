@@ -776,6 +776,14 @@ class TestStubMethods(unittest.TestCase):
         switch = _make_switch()
         switch.unplug_switch_from_network(5000, 100)
 
+    def test_plug_switch_to_network_capability_none(self):
+        # Regression test for bug #2190877: the L2VNI capability flag
+        # must be defined on every device, so the mechanism driver's
+        # check takes the graceful "warn and skip" path instead of
+        # raising AttributeError.
+        switch = _make_switch()
+        self.assertIsNone(switch.PLUG_SWITCH_TO_NETWORK)
+
     def test_vlan_has_ports_conservative(self):
         switch = _make_switch()
         self.assertTrue(switch.vlan_has_ports(100))
