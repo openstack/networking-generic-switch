@@ -69,7 +69,7 @@ class PoolLockTest(fixtures.TestWithFixtures):
     @mock.patch.object(ngs_lock.tenacity, 'wait_random',
                        return_value=tenacity.wait_fixed(0.01),
                        autospec=True)
-    @mock.patch.object(ngs_lock.LOG, 'error', autospec=True)
+    @mock.patch.object(ngs_lock.LOG, 'exception', autospec=True)
     def test_lock_contextmanager_fail(self, log_mock, wait_mock, stop_mock):
         coord = mock.Mock()
         lock_mock = mock.Mock()
@@ -81,6 +81,6 @@ class PoolLockTest(fixtures.TestWithFixtures):
                 pass
 
         self.assertRaises(coordination.LockAcquireFailed, test_call)
-        log_mock.assert_called_once_with(mock.ANY, exc_info=True)
+        log_mock.assert_called_once()
         lock_mock.release.assert_not_called()
         stop_mock.assert_called_once_with(1)

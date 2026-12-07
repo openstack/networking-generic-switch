@@ -67,12 +67,11 @@ class PoolLock(object):
         try:
             self.lock = grab_lock_from_pool()
         except Exception:
-            msg = ("Failed to acquire any of %s locks for %s "
-                   "for a netmiko action in %s seconds. "
-                   "Try increasing acquire_timeout." % (
-                       self.locks_pool_size, self.locks_prefix,
-                       self.timeout))
-            LOG.error(msg, exc_info=True)
+            LOG.exception("Failed to acquire any of %s locks for %s "
+                          "for a netmiko action in %s seconds. "
+                          "Try increasing acquire_timeout.",
+                          self.locks_pool_size, self.locks_prefix,
+                          self.timeout)
             raise
         return self
 
