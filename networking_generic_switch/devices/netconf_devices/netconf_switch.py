@@ -444,7 +444,8 @@ class NetconfSwitch(devices.GenericSwitchDevice):
             self.send_config_to_device(config)
 
     def plug_port_to_network(self, port_id, segmentation_id,
-                             trunk_details=None, default_vlan=None):
+                             trunk_details=None, default_vlan=None,
+                             mtu=None):
         """Plug a port into a network.
 
         Collects enable, default-VLAN removal, and plug config into a
@@ -454,6 +455,7 @@ class NetconfSwitch(devices.GenericSwitchDevice):
         :param segmentation_id: VLAN ID of the network.
         :param trunk_details: Trunk information if port is part of a trunk.
         :param default_vlan: Default VLAN ID when port is unconfigured.
+        :param mtu: Unused by the NETCONF OpenConfig driver.
         """
         config = []
         if self._disable_inactive_ports() and self.ENABLE_PORT:
@@ -481,7 +483,7 @@ class NetconfSwitch(devices.GenericSwitchDevice):
             self.send_config_to_device(config)
 
     def delete_port(self, port_id, segmentation_id, trunk_details=None,
-                    default_vlan=None):
+                    default_vlan=None, mtu=None):
         """Delete a port from a network.
 
         Collects unplug, default-VLAN restoration, and disable config
@@ -491,6 +493,7 @@ class NetconfSwitch(devices.GenericSwitchDevice):
         :param segmentation_id: VLAN ID of the network.
         :param trunk_details: Trunk information if port is part of a trunk.
         :param default_vlan: Default VLAN ID when port is unconfigured.
+        :param mtu: Unused by the NETCONF OpenConfig driver.
         """
         config = []
         unplug_config = self.DELETE_PORT(

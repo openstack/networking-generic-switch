@@ -335,13 +335,15 @@ class RestconfSwitch(devices.GenericSwitchDevice):
             self.send_config_to_device(delete_config)
 
     def plug_port_to_network(self, port_id, segmentation_id,
-                             trunk_details=None, default_vlan=None):
+                             trunk_details=None, default_vlan=None,
+                             mtu=None):
         """Plug a port into a network.
 
         :param port_id: Name of the switch interface.
         :param segmentation_id: VLAN ID of the network.
         :param trunk_details: Trunk information if port is part of a trunk.
         :param default_vlan: Default VLAN ID when port is unconfigured.
+        :param mtu: Unused by the RESTCONF OpenConfig driver.
         """
         config = []
         if self._disable_inactive_ports() and self.ENABLE_PORT:
@@ -369,13 +371,14 @@ class RestconfSwitch(devices.GenericSwitchDevice):
             self.send_config_to_device(config, method='PUT')
 
     def delete_port(self, port_id, segmentation_id, trunk_details=None,
-                    default_vlan=None):
+                    default_vlan=None, mtu=None):
         """Delete a port from a network.
 
         :param port_id: Name of the switch interface.
         :param segmentation_id: VLAN ID of the network.
         :param trunk_details: Trunk information if port is part of a trunk.
         :param default_vlan: Default VLAN ID when port is unconfigured.
+        :param mtu: Unused by the RESTCONF OpenConfig driver.
         """
         config = []
         unplug_config = self.DELETE_PORT(
