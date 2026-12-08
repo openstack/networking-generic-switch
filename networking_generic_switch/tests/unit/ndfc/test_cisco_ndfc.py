@@ -913,8 +913,7 @@ class TestCiscoNDFC(unittest.TestCase):
         self.assertRaises(
             NotImplementedError,
             self.switch.add_security_group,
-            'sg-123',
-            []
+            'sg-123'
         )
 
 

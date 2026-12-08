@@ -1666,14 +1666,14 @@ class CiscoNDFC(GenericSwitchDevice):
         return ','.join(parts)
 
     # Security group methods - not implemented
-    def add_security_group(self, sg_id, rules):
+    def add_security_group(self, sg):
         """Create security group policy in NDFC."""
         LOG.warning("Security groups not implemented for NDFC driver")
         raise NotImplementedError(
             "NDFC security group support planned for future release"
         )
 
-    def update_security_group(self, sg_id, rules):
+    def update_security_group(self, sg):
         """Update security group policy."""
         raise NotImplementedError(
             "NDFC security group support planned for future release"
@@ -1685,13 +1685,13 @@ class CiscoNDFC(GenericSwitchDevice):
             "NDFC security group support planned for future release"
         )
 
-    def bind_security_group(self, sg_id, port):
+    def bind_security_group(self, sg, port_id, port_ids):
         """Bind security group to port."""
         raise NotImplementedError(
             "NDFC security group support planned for future release"
         )
 
-    def unbind_security_group(self, sg_id, port):
+    def unbind_security_group(self, sg_id, port_id, port_ids):
         """Unbind security group from port."""
         raise NotImplementedError(
             "NDFC security group support planned for future release"

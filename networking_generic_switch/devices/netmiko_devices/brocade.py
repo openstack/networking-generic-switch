@@ -76,7 +76,9 @@ class BrocadeFastIron(netmiko_devices.NetmikoSwitch):
         self.delete_port(port, wrong_vlan)
 
     @netmiko_devices.check_output('plug port')
-    def plug_port_to_network(self, port, segmentation_id):
+    def plug_port_to_network(self, port, segmentation_id, trunk_details=None,
+                             default_vlan=None, mtu=None):
         self.clean_port_vlan_if_necessary(port)
         return super(BrocadeFastIron, self).plug_port_to_network(
-            port, segmentation_id)
+            port, segmentation_id, trunk_details=trunk_details,
+            default_vlan=default_vlan, mtu=mtu)

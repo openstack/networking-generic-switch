@@ -1,0 +1,13 @@
+---
+fixes:
+  - |
+    The ``netmiko_brocade_fastiron`` driver's ``plug_port_to_network``
+    override now accepts the ``trunk_details``, ``default_vlan``, and
+    ``mtu`` parameters declared by the base device interface, fixing a
+    ``TypeError`` when plugging a port with MTU management enabled
+    (``ngs_manage_mtu``).
+  - |
+    The Cisco NDFC driver's security group methods now match the base
+    device interface signatures, so they raise the intended
+    ``NotImplementedError`` instead of ``TypeError`` when security
+    groups are used with NDFC switches.
