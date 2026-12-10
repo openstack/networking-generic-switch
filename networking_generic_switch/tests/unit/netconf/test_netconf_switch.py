@@ -19,6 +19,8 @@ from ncclient import manager
 from ncclient.operations.rpc import RPCError
 from ncclient.transport.errors import AuthenticationError
 from ncclient.transport.errors import SSHError
+from ncclient.xml_ import new_ele
+from ncclient.xml_ import sub_ele
 from oslo_config import fixture as config_fixture
 from tooz import coordination
 
@@ -32,16 +34,39 @@ from networking_generic_switch.yang_models.openconfig.interfaces \
     import interfaces
 
 
-def _make_rpc_error(tag, message=None):
-    """Build a minimal RPCError from an XML element."""
-    ns = 'urn:ietf:params:xml:ns:netconf:base:1.0'
-    root = ElementTree.Element('{%s}rpc-error' % ns)
-    tag_el = ElementTree.SubElement(root, '{%s}error-tag' % ns)
+def _make_rpc_error(tag, message=None, session_id=None):
+    """Build a minimal single-error RPCError from an XML element."""
+    root = new_ele('rpc-error')
+    tag_el = sub_ele(root, 'error-tag')
     tag_el.text = tag
+    severity_el = sub_ele(root, 'error-severity')
+    severity_el.text = 'error'
     if message:
-        msg_el = ElementTree.SubElement(root, '{%s}error-message' % ns)
+        msg_el = sub_ele(root, 'error-message')
         msg_el.text = message
+    if session_id is not None:
+        info_el = sub_ele(root, 'error-info')
+        session_el = sub_ele(info_el, 'session-id')
+        session_el.text = session_id
     return RPCError(root)
+
+
+def _make_multi_rpc_error(*rpc_errors):
+    """Build the aggregate RPCError of a multi-error reply.
+
+    ncclient's ``RPC._request`` raises this aggregate instead of a
+    fully parsed RPCError when the reply carries several
+    ``<rpc-error>`` elements.
+
+    :param rpc_errors: single-error ``RPCError`` objects as built by
+        ``_make_rpc_error``.
+    :returns: an aggregate ``RPCError`` whose ``errlist`` holds the
+        individual errors.
+    """
+    raw = new_ele('rpc-reply')
+    for rpc_error in rpc_errors:
+        raw.append(rpc_error.xml)
+    return RPCError(raw, errs=list(rpc_errors))
 
 
 DEVICE_CFG_MINIMAL = {
@@ -327,6 +352,67 @@ class TestLockAndConfigure(unittest.TestCase):
             RPCError,
             switch._lock_and_configure,
             mock_client, ncconst.CANDIDATE, [fake_config])
+
+    def test_multi_error_rpc_error_not_retried(self):
+        switch = _make_switch()
+        switch.capabilities = {':candidate'}
+        fake_config = mock.Mock()
+        fake_config.to_xml_element.return_value = ElementTree.Element('fake')
+        rpc_err = _make_multi_rpc_error(
+            _make_rpc_error('data-exists', 'Configuration exists'),
+            _make_rpc_error('data-missing', 'Configuration missing'))
+        mock_client = mock.MagicMock()
+        mock_client.commit.side_effect = rpc_err
+        self.assertRaises(
+            RPCError,
+            switch._lock_and_configure,
+            mock_client, ncconst.CANDIDATE, [fake_config])
+
+    @mock.patch('tenacity.nap.time', autospec=True)
+    @mock.patch.object(netconf_switch, 'LOG', autospec=True)
+    def test_multi_error_operation_failed_raises_retryable_exception(
+            self, mock_log, mock_tenacity_nap):
+        switch = _make_switch()
+        switch.capabilities = {':candidate'}
+        fake_config = mock.Mock()
+        fake_config.to_xml_element.return_value = ElementTree.Element('fake')
+        rpc_err = _make_multi_rpc_error(
+            _make_rpc_error(ncconst.OPERATION_FAILED_TAG,
+                            'Operation failed'),
+            _make_rpc_error('data-exists', 'Configuration exists'))
+        mock_client = mock.MagicMock()
+        mock_client.commit.side_effect = rpc_err
+        self.assertRaises(
+            exc.GenericSwitchNetconfOperationFailed,
+            switch._lock_and_configure,
+            mock_client, ncconst.CANDIDATE, [fake_config])
+        mock_log.warning.assert_any_call(
+            'Netconf device %(dev)s returned operation-failed, '
+            'retrying: %(msg)s',
+            {'dev': 'test-switch',
+             'msg': 'error: Operation failed\n'
+                    'error: Configuration exists'})
+
+    @mock.patch('tenacity.nap.time', autospec=True)
+    def test_multi_error_lock_denied_raises_retryable_exception(
+            self, mock_tenacity_nap):
+        switch = _make_switch()
+        switch.capabilities = {':candidate'}
+        fake_config = mock.Mock()
+        fake_config.to_xml_element.return_value = ElementTree.Element('fake')
+        rpc_err = _make_multi_rpc_error(
+            _make_rpc_error(ncconst.LOCK_DENIED_TAG, session_id='0'),
+            _make_rpc_error('data-missing', 'Configuration missing'))
+        mock_client = mock.MagicMock()
+        mock_client.locked.side_effect = rpc_err
+        self.assertRaises(
+            exc.GenericSwitchNetconfLockDenied,
+            switch._lock_and_configure,
+            mock_client, ncconst.CANDIDATE, [fake_config])
+        # The handler discarded the stale candidate configuration of
+        # departed session 0 on every one of the retry attempts.
+        self.assertEqual(
+            10, mock_client.discard_changes.call_count)
 
 
 class TestSaveRunningConfig(unittest.TestCase):

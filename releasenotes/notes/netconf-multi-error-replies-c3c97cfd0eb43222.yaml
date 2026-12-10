@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Fixed the NETCONF driver error handling for device replies that carry
+    multiple ``<rpc-error>`` elements. Such replies previously crashed the
+    configuration error handling with ``AttributeError: 'RPCError'
+    object has no attribute '_tag'``. See `bug 2191594
+    <https://bugs.launchpad.net/networking-generic-switch/+bug/2191594>`_.

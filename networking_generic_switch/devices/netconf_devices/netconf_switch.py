@@ -272,12 +272,21 @@ class NetconfSwitch(devices.GenericSwitchDevice):
                     if self._get_save_configuration():
                         self._save_running_config(client)
         except RPCError as err:
-            if err.tag == ncconst.LOCK_DENIED_TAG:
+            # ncclient raises a fully parsed RPCError for a reply with
+            # a single <rpc-error>, but an aggregate for a reply with
+            # several.  The aggregate only exposes the individual
+            # errors via errlist, its tag and info properties raise
+            # AttributeError.  See bug #2191594.
+            errors = err.errlist or [err]
+            err_tags = {e.tag for e in errors}
+            if ncconst.LOCK_DENIED_TAG in err_tags:
+                lock_err = next(
+                    e for e in errors if e.tag == ncconst.LOCK_DENIED_TAG)
                 if (source == ncconst.CANDIDATE
-                        and self._get_lock_session_id(err.info) == '0'):
+                        and self._get_lock_session_id(lock_err.info) == '0'):
                     client.discard_changes()
                 raise exc.GenericSwitchNetconfLockDenied()
-            elif err.tag == ncconst.OPERATION_FAILED_TAG:
+            elif ncconst.OPERATION_FAILED_TAG in err_tags:
                 LOG.warning(
                     'Netconf device %(dev)s returned operation-failed, '
                     'retrying: %(msg)s',
