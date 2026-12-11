@@ -254,6 +254,79 @@ class TestGenericSwitchDriver(unittest.TestCase):
         self.switch_mock.add_network.assert_called_once_with(
             22, 22, physnet_vlans=None)
 
+    @mock.patch('networking_generic_switch.generic_switch_mech.network_obj',
+                autospec=True)
+    def test_create_network_postcommit_converge_vlan_limit_exceeded(
+            self, mock_network_obj, m_list):
+        driver = gsm.GenericSwitchDriver()
+        driver.initialize()
+        self.switch_mock.trunk_vlans_converge = True
+        self.switch_mock.get_trunk_ports.return_value = ['port1']
+        self.switch_mock.get_physical_networks.return_value = ['physnet1']
+        self.switch_mock.get_max_vlans_per_port.return_value = 32
+        mock_network_obj.NetworkSegment.get_objects.return_value = [
+            mock.Mock(segmentation_id=vlan) for vlan in range(101, 134)]
+        mock_context = mock.create_autospec(driver_context.NetworkContext)
+        mock_context._plugin_context = mock.sentinel.plugin_context
+        mock_context.current = {'id': 22,
+                                'provider:network_type': 'vlan',
+                                'provider:segmentation_id': 22,
+                                'provider:physical_network': 'physnet1'}
+
+        # The physnet carries 33 VLANs and the write would place all of
+        # them on the trunk port, exceeding the limit of 32. The switch
+        # is not queried.
+        self.assertRaises(exceptions.GenericSwitchVlanLimitExceeded,
+                          driver.create_network_postcommit, mock_context)
+        self.switch_mock.get_port_vlans.assert_not_called()
+        self.switch_mock.add_network.assert_not_called()
+
+    @mock.patch('networking_generic_switch.generic_switch_mech.network_obj',
+                autospec=True)
+    def test_create_network_postcommit_converge_vlan_limit_not_exceeded(
+            self, mock_network_obj, m_list):
+        driver = gsm.GenericSwitchDriver()
+        driver.initialize()
+        self.switch_mock.trunk_vlans_converge = True
+        self.switch_mock.get_trunk_ports.return_value = ['port1']
+        self.switch_mock.get_physical_networks.return_value = ['physnet1']
+        self.switch_mock.get_max_vlans_per_port.return_value = 32
+        mock_network_obj.NetworkSegment.get_objects.return_value = [
+            mock.Mock(segmentation_id=vlan) for vlan in range(101, 133)]
+        mock_context = mock.create_autospec(driver_context.NetworkContext)
+        mock_context._plugin_context = mock.sentinel.plugin_context
+        mock_context.current = {'id': 22,
+                                'provider:network_type': 'vlan',
+                                'provider:segmentation_id': 22,
+                                'provider:physical_network': 'physnet1'}
+
+        # 32 VLANs on the physnet is at the limit; the network is
+        # created without querying the switch.
+        driver.create_network_postcommit(mock_context)
+        self.switch_mock.get_port_vlans.assert_not_called()
+        self.switch_mock.add_network.assert_called_once_with(
+            22, 22, physnet_vlans=set(range(101, 133)))
+
+    def test_create_network_postcommit_converge_many_vlans_no_trunk_ports(
+            self, m_list):
+        driver = gsm.GenericSwitchDriver()
+        driver.initialize()
+        self.switch_mock.trunk_vlans_converge = True
+        self.switch_mock.get_trunk_ports.return_value = []
+        self.switch_mock.get_max_vlans_per_port.return_value = 32
+        mock_context = mock.create_autospec(driver_context.NetworkContext)
+        mock_context.current = {'id': 22,
+                                'provider:network_type': 'vlan',
+                                'provider:segmentation_id': 22,
+                                'provider:physical_network': 'physnet1'}
+
+        # The limit is per port, not per switch: with no trunk ports,
+        # 200 VLANs may exist and none is placed on a port.
+        driver.create_network_postcommit(mock_context)
+        self.switch_mock.get_port_vlans.assert_not_called()
+        self.switch_mock.add_network.assert_called_once_with(
+            22, 22, physnet_vlans=None)
+
     def test_delete_network_postcommit(self, m_list):
         driver = gsm.GenericSwitchDriver()
         driver.initialize()

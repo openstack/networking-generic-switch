@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Add a per-port VLAN limit check on uplink trunk ports for drivers
+    that converge trunk VLAN membership (``trunk_vlans_converge``).
+    The check counts the complete VLAN set these drivers write to
+    the ``ngs_trunk_ports`` uplink. See bug
+    `#2169302 <https://bugs.launchpad.net/networking-generic-switch/+bug/2169302>`_.

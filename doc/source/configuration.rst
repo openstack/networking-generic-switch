@@ -126,16 +126,25 @@ Two kinds of check exist:
 * Baremetal port bindings and trunk subport additions are checked by
   counting the VLANs the request itself would place on the port, with no
   interaction with the switch.
-* Uplink trunk ports (``ngs_trunk_ports``) are checked because they can
-  become logical bottlenecks for traffic flow: operators commonly
-  curate, by hand, the set of VLANs permitted across an uplink trunk,
-  and that state is invisible to Neutron. When a network is created the
-  switch is therefore queried for the VLANs already present on each
-  trunk port before the new VLAN is pushed. A driver must support this
-  query for the check to apply (currently the Cisco IOS, Cisco NX-OS,
-  Cisco NDFC, Cumulus NVUE, Juniper and Open vSwitch drivers); on other
-  drivers the check is skipped and a warning is logged when a limit is
-  configured.
+* Uplink trunk ports (``ngs_trunk_ports``) are checked when a network
+  is created, because they can become logical bottlenecks for traffic
+  flow. How the VLANs on the port are counted depends on the driver:
+
+  * Merge-style drivers add one VLAN at a time, and Neutron cannot know
+    which VLANs are already present on an uplink trunk port: operators
+    commonly curate that set by hand. The switch is therefore queried
+    for the VLANs already present on each trunk port before the new
+    VLAN is pushed. A driver must support this query for the check to
+    apply (currently the Cisco IOS, Cisco NX-OS, Cisco NDFC, Cumulus
+    NVUE, Juniper and Open vSwitch drivers); on other drivers the check
+    is skipped and a warning is logged when a limit is configured.
+  * Converging drivers (the OpenConfig NETCONF and RESTCONF drivers)
+    rewrite the complete set of VLANs permitted on every uplink trunk
+    port from the VLANs known to Neutron on each network creation, so
+    an uplink carries every VLAN on the physical network. The check
+    counts that set from the database, the switch is not queried.
+    Manually curated VLAN lists on such uplinks are replaced by the
+    Neutron-known set on the next network creation.
 
 .. note::
    An operator who encounters the per-port VLAN limit on an uplink

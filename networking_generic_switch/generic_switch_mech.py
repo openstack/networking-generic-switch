@@ -109,14 +109,16 @@ class GenericSwitchDriver(api.MechanismDriver):
                         self._get_physnet_vlans(context._plugin_context,
                                                 list(switch_physnets)))
                 physnet_vlans = physnet_vlans_cache[switch_physnets]
-            # NOTE(TheJulia): Neutron cannot know which VLANs already
-            # exist on an uplink trunk port, so the device must be
-            # queried before a new VLAN is pushed to it. Rejecting the
-            # request here prevents exhaustion of the switch ASIC's
-            # per-port VLAN capacity. See bug #2169302.
+            # NOTE(TheJulia|hjensas): Rejecting the request here prevents
+            # exhaustion of the switch ASIC's per-port VLAN capacity.
+            # - Merge-mode drivers are queried for the VLANs already on
+            #   their uplink trunk ports.
+            # - Converge drivers are counted from the VLAN set the same
+            #   operation writes. See bug #2169302.
             try:
-                self._check_trunk_port_vlan_limits(switch, switch_name,
-                                                   segmentation_id)
+                self._check_trunk_port_vlan_limits(
+                    switch, switch_name, segmentation_id,
+                    physnet_vlans=physnet_vlans)
             except ngs_exc.GenericSwitchVlanLimitExceeded as e:
                 LOG.error("Rejecting network %(net_id)s on device "
                           "%(switch)s: %(exc)s",
@@ -761,17 +763,27 @@ class GenericSwitchDriver(api.MechanismDriver):
         self._check_links_vlan_limit(local_link_information, count)
 
     def _check_trunk_port_vlan_limits(self, switch, switch_name,
-                                      segmentation_id):
+                                      segmentation_id, physnet_vlans=None):
         """Check uplink trunk ports against per-port VLAN limits.
 
-        Neutron cannot know which VLANs are already present on an
-        uplink trunk port (ngs_trunk_ports), so unlike the bind-time
-        checks this queries the running state of the device before a
-        new VLAN is pushed to it. See bug #2169302.
+        Merge-mode drivers add one VLAN at a time and Neutron cannot
+        know which VLANs are already present on their uplink trunk
+        ports, so the running state of the device is queried before a
+        new VLAN is pushed to it.
+
+        Converge drivers (trunk_vlans_converge) rewrite the complete
+        permitted set of every uplink trunk port (ngs_trunk_ports)
+        from the VLANs known to Neutron in the same operation, so
+        physnet_vlans is counted directly and the switch is never
+        queried.
+
+        See bug #2169302.
 
         :param switch: The switch device the network is being added to.
         :param switch_name: Name of the switch, for logging.
         :param segmentation_id: VLAN ID of the network being created.
+        :param physnet_vlans: Complete set of VLAN IDs on the physical
+            network, or None when the switch is merge-mode.
         :raises: GenericSwitchVlanLimitExceeded when adding the VLAN
                  would exceed a trunk port's per-port VLAN limit.
         """
@@ -781,6 +793,19 @@ class GenericSwitchDriver(api.MechanismDriver):
         trunk_ports = switch.get_trunk_ports()
         if not trunk_ports:
             return
+
+        if switch.trunk_vlans_converge:
+            # The same operation rewrites the complete trunk VLAN list
+            # of every trunk port from physnet_vlans. So the set is the
+            # per-port VLAN count the write produces.
+            if len(physnet_vlans) > max_vlans:
+                raise ngs_exc.GenericSwitchVlanLimitExceeded(
+                    switch=switch_name,
+                    port=trunk_ports[0],
+                    count=len(physnet_vlans),
+                    limit=max_vlans)
+            return
+
         for port_id in trunk_ports:
             vlans = switch.get_port_vlans(port_id)
             if vlans is None:
