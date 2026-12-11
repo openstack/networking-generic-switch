@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    The Arista EOS driver now sends each configuration line once the switch
+    has processed the previous one, and stops at the first line that the
+    switch rejects with one of the driver's known error messages. Previously
+    all lines were sent before the output was checked, so the lines after a
+    rejected line were still applied to the port, and the partially applied
+    configuration was saved before the error was reported.
